@@ -26,7 +26,7 @@ def extract_and_clean_pdf(path):
 
     return full_text
 
-def build_all_models(state_size=3, overwrite=False):
+def build_all_models(state_size=2, overwrite=False):
     pdf_files = glob.glob(f"{pdf_path}/*.pdf")
     if not pdf_files:
         raise FileNotFoundError(f"No PDF files found in {pdf_path}")
