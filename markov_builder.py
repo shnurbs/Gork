@@ -20,7 +20,53 @@ def _is_likely_split_word(left, right):
     return combined_frequency >= 3.0 and combined_frequency >= fragment_frequency + 1.0
 
 
+def _join_likely_split_words(text):
+    parts = re.findall(r"[A-Za-z]+|[^A-Za-z]+", text)
+    result = []
+    index = 0
+
+    while index < len(parts):
+        if not re.fullmatch(r"[A-Za-z]+", parts[index]):
+            result.append(parts[index])
+            index += 1
+            continue
+
+        fragments = [parts[index]]
+        cursor = index
+        while (
+            len(fragments) < 3
+            and cursor + 2 < len(parts)
+            and parts[cursor + 1].isspace()
+            and re.fullmatch(r"[A-Za-z]+", parts[cursor + 2])
+        ):
+            fragments.append(parts[cursor + 2])
+            cursor += 2
+
+        best_count = 1
+        for count in range(2, len(fragments) + 1):
+            combined = "".join(fragments[:count])
+            combined_frequency = zipf_frequency(combined.lower(), "en")
+            fragment_frequency = max(
+                zipf_frequency(fragment.lower(), "en")
+                for fragment in fragments[:count]
+            )
+            if combined_frequency >= 3.0 and combined_frequency >= fragment_frequency + 0.5:
+                best_count = count
+
+        if best_count > 1:
+            result.append("".join(fragments[:best_count]))
+            index += best_count * 2 - 1
+        else:
+            result.append(parts[index])
+            index += 1
+
+    return "".join(result)
+
+
 def _clean_page_text(text):
+    # Soft hyphens are discretionary and can split words across extracted lines.
+    text = text.replace("\u00ad", "")
+
     # Preserve the existing handling for words hyphenated at a line break.
     text = re.sub(r"(\w+)-\n(\w+)", r"\1\2", text)
 
@@ -54,7 +100,7 @@ def _clean_page_text(text):
     if current:
         paragraphs.append(current)
 
-    return "\n\n".join(paragraphs)
+    return "\n\n".join(_join_likely_split_words(paragraph) for paragraph in paragraphs)
 
 
 def extract_and_clean_pdf(path):
