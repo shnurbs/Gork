@@ -4,27 +4,71 @@ import re
 import glob
 import markovify
 from dotenv import load_dotenv
+from wordfreq import zipf_frequency
 
 load_dotenv()
 pdf_path = os.getenv('PDF_PATH')
 models_path = os.getenv('MODELS_PATH')
 
 
+def _is_likely_split_word(left, right):
+    combined_frequency = zipf_frequency(left + right, "en")
+    fragment_frequency = max(
+        zipf_frequency(left.lower(), "en"),
+        zipf_frequency(right.lower(), "en"),
+    )
+    return combined_frequency >= 3.0 and combined_frequency >= fragment_frequency + 1.0
+
+
+def _clean_page_text(text):
+    # Preserve the existing handling for words hyphenated at a line break.
+    text = re.sub(r"(\w+)-\n(\w+)", r"\1\2", text)
+
+    paragraphs = []
+    current = ""
+
+    for line in text.splitlines():
+        line = re.sub(r"\s+", " ", line).strip()
+        if not line:
+            if current:
+                paragraphs.append(current)
+                current = ""
+            continue
+
+        if not current:
+            current = line
+            continue
+
+        end = re.search(r"([A-Za-z]+)$", current)
+        start = re.match(r"^([A-Za-z]+)", line)
+        if end and start and _is_likely_split_word(end.group(1), start.group(1)):
+            current = (
+                current[:end.start(1)]
+                + end.group(1)
+                + start.group(1)
+                + line[start.end(1):]
+            )
+        else:
+            current += " " + line
+
+    if current:
+        paragraphs.append(current)
+
+    return "\n\n".join(paragraphs)
+
+
 def extract_and_clean_pdf(path):
     reader = PdfReader(path)
-    raw_text = []
+    pages = []
+
     for page in reader.pages:
         text = page.extract_text()
-        if text:
-            raw_text.append(text)
+        if text and text.strip():
+            cleaned_page = _clean_page_text(text)
+            if cleaned_page:
+                pages.append(cleaned_page)
 
-    full_text = "\n".join(raw_text)
-
-    full_text = re.sub(r'(\w+)-\n(\w+)', r'\1\2', full_text)
-    full_text = re.sub(r'(?<!\n)\n(?!\n)', ' ', full_text)
-    full_text = re.sub(r'\s+', ' ', full_text)
-
-    return full_text
+    return "\n\n".join(pages)
 
 def build_all_models(state_size=2, overwrite=False):
     pdf_files = glob.glob(f"{pdf_path}/*.pdf")

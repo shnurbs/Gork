@@ -3,3 +3,4 @@ python-dotenv
 markovify
 pypdf
 flask
+wordfreq
