@@ -6,7 +6,7 @@ def home():
     return "Legs are ok"
 
 def run():
-    app.run(host='0.0.0.0', port=8080, debug=True)
+    app.run(host='0.0.0.0', port=8080, debug=False, use_reloader=False)
 
 def keep_alive():
     t = Thread(target=run)
