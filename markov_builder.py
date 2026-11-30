@@ -26,7 +26,7 @@ def extract_and_clean_pdf(path):
 
     return full_text
 
-def build_all_models(state_size=2, overwrite=False):
+def build_all_models(state_size=3, overwrite=False):
     pdf_files = glob.glob(f"{pdf_path}/*.pdf")
     if not pdf_files:
         raise FileNotFoundError(f"No PDF files found in {pdf_path}")
@@ -68,4 +68,4 @@ def load_and_combine_models(specific_files=None, weights=None):
     # Combine the loaded models (optional weights can bias specific documents)
     return markovify.combine(loaded_models, weights=weights)
 
-#build_all_models(state_size=2, overwrite=False)
+#build_all_models()
